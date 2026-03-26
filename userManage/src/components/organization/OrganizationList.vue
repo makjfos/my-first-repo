@@ -4,6 +4,7 @@
       <h2>组织管理</h2>
       <div class="header-actions">
         <button @click="openCreateModal" class="btn-primary">创建组织</button>
+        <button @click="goToUserManagement" class="btn-user-management">用户管理</button>
       </div>
     </div>
     <div class="table-container">
@@ -14,6 +15,7 @@
             <th>组织码</th>
             <th>区域</th>
             <th>状态</th>
+            <th>到期时间</th>
             <th>创建时间</th>
             <th>最后修改时间</th>
             <th>操作</th>
@@ -33,6 +35,7 @@
                 {{ org.disabled ? '禁用' : '启用' }}
               </span>
             </td>
+            <td>{{ formatExpiryDate(org.expiryDate) }}</td>
             <td>{{ formatDate(org.createdAt) }}</td>
             <td>{{ formatDate(org.updatedAt) }}</td>
             <td class="action-cell">
@@ -48,7 +51,6 @@
         <button @click="openCreateModal" class="btn-primary">创建第一个组织</button>
       </div>
     </div>
-    <!-- 创建/编辑组织弹窗 -->
     <transition name="modal-fade">
       <div v-if="showModal" class="modal-overlay" @click.self="closeModal">
         <div class="modal-box">
@@ -95,6 +97,16 @@
                     </span>
                   </div>
                 </div>
+                <div class="form-group half">
+                  <label>到期时间 <span class="required">*</span></label>
+                  <div class="date-input-group">
+                    <input type="date" v-model="formData.expiryDate" :min="minExpiryDate" />
+                    <div class="expiry-actions">
+                      <button type="button" @click="setNoExpiry" class="btn-clear">设为永久</button>
+                    </div>
+                  </div>
+                  <div class="hint">设置组织使用期限，到期后组织下所有学校将无法登录</div>
+                </div>
               </div>
               <div class="form-group">
                 <label>描述</label>
@@ -117,6 +129,7 @@
                 <div class="buttons">
                   <button type="button" @click="closeModal" class="btn-cancel">取消</button>
                   <button type="submit" class="btn-confirm">{{ isEditMode ? '保存修改' : '创建组织' }}</button>
+                  <button type="button" @click="goToUserManagement" class="btn-user-management">用户管理</button>
                 </div>
               </div>
             </form>
@@ -164,38 +177,32 @@ export default {
         disabled: false,
         description: '',
         createdAt: new Date(),
-        updatedAt: new Date()
+        updatedAt: new Date(),
+        expiryDate: '' 
       },
       showDeleteConfirm: false,
-      deleteTarget: null
+      deleteTarget: null,
+      minExpiryDate: this.getDefaultExpiryDate() 
     };
   },
   mounted() {
     this.loadOrganizations();
-    // 永久记忆：监听数据变化自动保存
     this.$watch('organizations', this.saveOrganizations, { deep: true });
   },
   methods: {
     handleNameInput() {
-      // 无论组织码是否填写，只要组织名变化，就重新生成组织码
       const excludeId = this.isEditMode ? this.formData.id : null;
       this.generateCodeFromName(excludeId);
     },
     generateCodeFromName(excludeId = null) {
-      // 使用pinyin-pro生成首字母拼音
       const result = pinyin(this.formData.name, { pattern: 'first', toneType: 'none' });
-      // 提取每个汉字的首字母并转换为大写
       let code = '';
       for (let i = 0; i < result.length; i++) {
         code += result[i].charAt(0).toUpperCase();
       }
-
-      // 检查唯一性，避免重复
       let counter = 1;
       let uniqueCode = code;
-      while (this.organizations.some(org => 
-          (excludeId ? org.id !== excludeId : true) && 
-          org.code === uniqueCode)) {
+      while (this.organizations.some(org => (excludeId ? org.id !== excludeId : true) && org.code === uniqueCode)) {
         uniqueCode = `${code}${counter++}`;
       }
       this.formData.code = uniqueCode;
@@ -210,6 +217,10 @@ export default {
         hour: '2-digit',
         minute: '2-digit'
       }).replace(/\//g, '-').replace(',', ' ');
+    },
+    formatExpiryDate(expiryDate) {
+      if (!expiryDate || expiryDate === '永久') return '永久';
+      return this.formatDate(expiryDate);
     },
     getRegionText(region) {
       const map = {
@@ -241,7 +252,8 @@ export default {
           disabled: false,
           description: '北美地区分支机构',
           createdAt: '2024-01-15T10:00:00',
-          updatedAt: '2024-03-10T14:30:00'
+          updatedAt: '2024-03-10T14:30:00',
+          expiryDate: '2025-01-01' 
         },
         {
           id: 2,
@@ -251,7 +263,8 @@ export default {
           disabled: false,
           description: '基础教育机构',
           createdAt: '2024-02-20T09:15:00',
-          updatedAt: '2024-03-12T11:20:00'
+          updatedAt: '2024-03-12T11:20:00',
+          expiryDate: '永久'
         },
         {
           id: 3,
@@ -261,7 +274,8 @@ export default {
           disabled: true,
           description: '香港地区教育组织',
           createdAt: '2024-03-05T16:45:00',
-          updatedAt: '2024-03-15T08:10:00'
+          updatedAt: '2024-03-15T08:10:00',
+          expiryDate: '2024-12-31'
         }
       ];
     },
@@ -283,22 +297,23 @@ export default {
         disabled: false,
         description: '',
         createdAt: new Date(),
-        updatedAt: new Date()
+        updatedAt: new Date(),
+        expiryDate: this.getDefaultExpiryDate() 
       };
       this.showModal = true;
     },
     openEditModal(org) {
       this.isEditMode = true;
-      // 深拷贝避免引用问题
       this.formData = {
         id: org.id,
         name: org.name,
-        code: org.code,
+        code: org.code || '',
         region: org.region,
         disabled: org.disabled,
         description: org.description || '',
         createdAt: org.createdAt,
-        updatedAt: org.updatedAt
+        updatedAt: org.updatedAt,
+        expiryDate: org.expiryDate === '永久' ? '永久' : org.expiryDate 
       };
       this.showModal = true;
     },
@@ -314,21 +329,26 @@ export default {
         alert('请选择区域');
         return;
       }
-
-      // 处理组织码唯一性
       if (!this.formData.code) {
-        // 自动生成唯一码
         const excludeId = this.isEditMode ? this.formData.id : null;
         this.generateCodeFromName(excludeId);
       } else {
-        // 检查手动填写的组织码是否唯一
         const excludeId = this.isEditMode ? this.formData.id : null;
         if (!this.isCodeUnique(this.formData.code, excludeId)) {
           alert('组织码已存在，请修改');
           return;
         }
       }
-
+      if (this.formData.expiryDate === '永久') {
+      } else if (!this.formData.expiryDate || this.formData.expiryDate === '') {
+        this.formData.expiryDate = this.getDefaultExpiryDate();
+      } else {
+        const date = new Date(this.formData.expiryDate);
+        if (isNaN(date)) {
+          alert('请选择有效的到期日期');
+          return;
+        }
+      }
       const now = new Date();
       if (this.isEditMode) {
         const index = this.organizations.findIndex(o => o.id === this.formData.id);
@@ -340,6 +360,7 @@ export default {
             region: this.formData.region,
             disabled: this.formData.disabled,
             description: this.formData.description,
+            expiryDate: this.formData.expiryDate,
             updatedAt: now
           };
           alert('组织信息更新成功！');
@@ -355,6 +376,7 @@ export default {
           region: this.formData.region,
           disabled: this.formData.disabled,
           description: this.formData.description,
+          expiryDate: this.formData.expiryDate,
           createdAt: now,
           updatedAt: now
         });
@@ -363,10 +385,7 @@ export default {
       this.closeModal();
     },
     isCodeUnique(code, excludeId = null) {
-      return !this.organizations.some(org => 
-        (excludeId ? org.id !== excludeId : true) && 
-        org.code === code
-      );
+      return !this.organizations.some(org => (excludeId ? org.id !== excludeId : true) && org.code === code);
     },
     openDeleteConfirm(org) {
       this.deleteTarget = JSON.parse(JSON.stringify(org));
@@ -380,8 +399,7 @@ export default {
       if (!this.deleteTarget || !this.deleteTarget.id) return;
       const index = this.organizations.findIndex(o => o.id === this.deleteTarget.id);
       if (index !== -1) {
-        // 检查是否有学校关联此组织
-        const schoolCount = 0; // 实际应用中应查询学校数据
+        const schoolCount = 0; 
         if (schoolCount > 0) {
           alert(`无法删除：该组织下关联了 ${schoolCount} 个学校`);
           this.cancelDelete();
@@ -391,6 +409,17 @@ export default {
         alert(`组织 "${this.deleteTarget.name}" 已成功删除！`);
       }
       this.cancelDelete();
+    },
+    setNoExpiry() {
+      this.formData.expiryDate = '永久';
+    },
+    getDefaultExpiryDate() {
+      const date = new Date();
+      date.setFullYear(date.getFullYear() + 1);
+      return date.toISOString().split('T')[0];
+    },
+    goToUserManagement() {
+      this.$router.push('/home/users');
     }
   }
 };
@@ -402,6 +431,7 @@ export default {
   background-color: #f8f9fa;
   min-height: 100vh;
 }
+
 .page-header {
   display: flex;
   justify-content: space-between;
@@ -410,31 +440,53 @@ export default {
   padding-bottom: 16px;
   border-bottom: 1px solid #e0e0e0;
 }
+
 .page-header h2 {
   font-size: 24px;
   color: #1a237e;
   margin: 0;
   font-weight: 600;
 }
+
 .header-actions {
   display: flex;
   gap: 12px;
 }
+
+.btn-user-management {
+  background: linear-gradient(135deg, #4CAF50, #2E7D32);
+  color: white;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 4px;
+  font-size: 14px;
+  cursor: pointer;
+  transition: opacity 0.2s;
+  text-decoration: none;
+}
+
+.btn-user-management:hover {
+  opacity: 0.9;
+}
+
 .table-container {
   background: white;
   border-radius: 8px;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
   overflow: hidden;
 }
+
 table {
   width: 100%;
   border-collapse: collapse;
   min-width: 1000px;
 }
+
 thead {
   background-color: #f5f7ff;
   border-bottom: 2px solid #e0e3ff;
 }
+
 th {
   padding: 14px 16px;
   text-align: left;
@@ -444,18 +496,22 @@ th {
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
+
 tbody tr {
   border-bottom: 1px solid #f0f0f0;
   transition: background-color 0.2s;
 }
+
 tbody tr:hover {
   background-color: #f9f9ff;
 }
+
 td {
   padding: 12px 16px;
   color: #424242;
   font-size: 14px;
 }
+
 .region-badge {
   display: inline-block;
   padding: 2px 8px;
@@ -465,18 +521,22 @@ td {
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
+
 .region-badge.domestic {
   background-color: #e3f2fd;
   color: #1565c0;
 }
+
 .region-badge.hongkong {
   background-color: #fff8e1;
   color: #5d4037;
 }
+
 .region-badge.international {
   background-color: #e8f5e9;
   color: #2e7d32;
 }
+
 .status-badge {
   display: inline-block;
   padding: 2px 8px;
@@ -484,19 +544,23 @@ td {
   font-size: 12px;
   font-weight: 500;
 }
+
 .status-badge.enabled {
   background-color: #e8f5e9;
   color: #2e7d32;
 }
+
 .status-badge.disabled {
   background-color: #ffebee;
   color: #c62828;
 }
+
 .action-cell {
   display: flex;
   gap: 8px;
   padding: 8px 16px;
 }
+
 .btn-edit,
 .btn-manage,
 .btn-delete {
@@ -508,44 +572,55 @@ td {
   transition: all 0.2s;
   font-weight: 500;
 }
+
 .btn-edit {
   background-color: #e3f2fd;
   color: #1976d2;
 }
+
 .btn-edit:hover {
   background-color: #bbdefb;
 }
+
 .btn-delete {
   background-color: #ffebee;
   color: #c62828;
 }
+
 .btn-delete:hover {
   background-color: #ffcdd2;
 }
+
 .empty-state {
   text-align: center;
   padding: 40px 20px;
   color: #757575;
 }
+
 .empty-icon {
   font-size: 48px;
   margin-bottom: 16px;
   opacity: 0.7;
 }
+
 .empty-state p {
   font-size: 16px;
   margin: 12px 0;
 }
-/* 组织码背景样式 */
+
 .code-badge {
-  background-color: #e3f2fd; /* 浅蓝色 */
+  background-color: #e3f2fd; 
   padding: 2px 8px;
   border-radius: 4px;
   font-size: 13px;
   font-weight: 500;
   color: #1565c0;
 }
-/* Modal Styles */
+
+.table-container table tbody td:nth-child(7) {
+  background-color: #e3f2fd;
+}
+
 .modal-overlay {
   position: fixed;
   top: 0;
@@ -559,6 +634,7 @@ td {
   z-index: 1000;
   padding: 20px;
 }
+
 .modal-box {
   background: white;
   border-radius: 12px;
@@ -568,6 +644,7 @@ td {
   max-height: 90vh;
   overflow-y: auto;
 }
+
 .modal-header {
   padding: 20px 24px;
   border-bottom: 1px solid #f0f0f0;
@@ -575,12 +652,14 @@ td {
   justify-content: space-between;
   align-items: center;
 }
+
 .modal-header h3 {
   margin: 0;
   font-size: 20px;
   color: #1a237e;
   font-weight: 600;
 }
+
 .close-btn {
   background: none;
   border: none;
@@ -597,27 +676,34 @@ td {
   border-radius: 50%;
   transition: background-color 0.2s;
 }
+
 .close-btn:hover {
   background-color: #f5f5f5;
   color: #424242;
 }
+
 .modal-body {
   padding: 24px;
 }
+
 .form-row {
   display: flex;
   margin-bottom: 16px;
   gap: 16px;
 }
+
 .form-group {
   flex: 1;
 }
+
 .form-group.half {
   flex: 0 0 calc(50% - 8px);
 }
+
 .form-group.full {
   flex: 1 1 100%;
 }
+
 .form-group label {
   display: block;
   margin-bottom: 6px;
@@ -625,15 +711,18 @@ td {
   color: #424242;
   font-size: 14px;
 }
+
 .required {
   color: #e53935;
   margin-left: 2px;
 }
+
 .optional {
   color: #757575;
   margin-left: 4px;
   font-size: 12px;
 }
+
 .form-group input,
 .form-group select,
 .form-group textarea {
@@ -645,6 +734,7 @@ td {
   transition: border-color 0.2s;
   box-sizing: border-box;
 }
+
 .form-group input:focus,
 .form-group select:focus,
 .form-group textarea:focus {
@@ -652,22 +742,26 @@ td {
   border-color: #3949ab;
   box-shadow: 0 0 0 3px rgba(57, 73, 171, 0.15);
 }
+
 .error-message {
   color: #e53935;
   font-size: 13px;
   margin-top: 4px;
   display: block;
 }
+
 .hint {
   font-size: 12px;
   color: #666;
   margin-top: 4px;
   line-height: 1.4;
 }
+
 .org-inherited {
   color: #1976d2;
   font-weight: 500;
 }
+
 .form-footer {
   margin-top: 24px;
   padding-top: 20px;
@@ -676,14 +770,17 @@ td {
   justify-content: space-between;
   align-items: center;
 }
+
 .required-note {
   font-size: 13px;
   color: #757575;
 }
+
 .buttons {
   display: flex;
   gap: 12px;
 }
+
 .btn-cancel,
 .btn-confirm,
 .btn-clear,
@@ -697,29 +794,36 @@ td {
   cursor: pointer;
   transition: all 0.2s;
 }
+
 .btn-cancel {
   background-color: #f5f5f5;
   color: #424242;
 }
+
 .btn-cancel:hover {
   background-color: #e0e0e0;
 }
+
 .btn-confirm,
 .btn-primary {
   background-color: #3949ab;
   color: white;
 }
+
 .btn-confirm:hover,
 .btn-primary:hover {
   background-color: #283593;
 }
+
 .btn-secondary {
   background-color: #e0e0e0;
   color: #212121;
 }
+
 .btn-secondary:hover {
   background-color: #bdbdbd;
 }
+
 .btn-clear {
   background-color: #fff;
   color: #546e7a;
@@ -727,27 +831,32 @@ td {
   padding: 8px 16px;
   font-size: 13px;
 }
+
 .btn-clear:hover {
   background-color: #f5f5f5;
   border-color: #ccc;
+  cursor: pointer;
 }
-/* Switch Styles */
+
 .switch-container {
   display: flex;
   align-items: center;
   gap: 10px;
 }
+
 .switch {
   position: relative;
   display: inline-block;
   width: 48px;
   height: 26px;
 }
+
 .switch input {
   opacity: 0;
   width: 0;
   height: 0;
 }
+
 .slider {
   position: absolute;
   cursor: pointer;
@@ -759,6 +868,7 @@ td {
   transition: .4s;
   border-radius: 34px;
 }
+
 .slider:before {
   position: absolute;
   content: "";
@@ -771,23 +881,27 @@ td {
   border-radius: 50%;
   box-shadow: 0 2px 4px rgba(0,0,0,0.2);
 }
+
 input:checked + .slider {
   background-color: #4caf50;
 }
+
 input:checked + .slider:before {
   transform: translateX(22px);
 }
+
 .switch-label {
   font-size: 14px;
   color: #424242;
 }
+
 .switch-hint {
   display: block;
   font-size: 12px;
   color: #757575;
   margin-top: 2px;
 }
-/* Time Info */
+
 .time-info {
   background-color: #f8f9fa;
   border-radius: 8px;
@@ -795,68 +909,106 @@ input:checked + .slider:before {
   margin-top: 16px;
   font-size: 13px;
 }
+
 .info-item {
   display: flex;
   margin-bottom: 4px;
 }
+
 .info-label {
   color: #757575;
   min-width: 90px;
 }
-/* Delete Confirm Modal */
+
+.date-input-group {
+  position: relative;
+}
+
+.expiry-actions {
+  margin-top: 4px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.btn-clear {
+  position: relative;
+  padding: 6px 12px;
+  font-size: 12px;
+  background: none;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  color: #424242;
+}
+
+.btn-clear:hover {
+  background-color: #f5f5f5;
+  border-color: #ccc;
+  cursor: pointer;
+}
+
 .delete-confirm-modal {
   max-width: 450px;
 }
+
 .delete-body {
   text-align: center;
   padding: 30px 20px;
 }
+
 .warning-icon {
   font-size: 48px;
   margin-bottom: 16px;
 }
+
 .confirm-text {
   font-size: 18px;
   margin: 12px 0;
   color: #212121;
   font-weight: 500;
 }
+
 .warning-text {
   color: #e53935;
   font-weight: 500;
   margin: 8px 0 24px;
   line-height: 1.5;
 }
+
 .btn-delete-confirm {
   background-color: #e53935;
   color: white;
   padding: 10px 24px;
 }
+
 .btn-delete-confirm:hover {
   background-color: #c62828;
 }
-/* Modal Fade Transition */
+
 .modal-fade-enter-active,
 .modal-fade-leave-active {
   transition: opacity 0.3s ease;
 }
+
 .modal-fade-enter-from,
 .modal-fade-leave-to {
   opacity: 0;
 }
-/* Responsive Adjustments */
+
 @media (max-width: 768px) {
   .form-row {
     flex-direction: column;
     gap: 0;
   }
+
   .form-group.half {
     flex: 1 1 100%;
   }
+
   .modal-box {
     margin: 10px;
     max-width: calc(100% - 20px);
   }
+
   .table-container {
     overflow-x: auto;
   }

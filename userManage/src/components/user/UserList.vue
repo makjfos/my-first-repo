@@ -136,17 +136,14 @@ export default {
   methods: {
     updateAccountPreview() {
       const account = this.newUser.account;
-      
-      // 如果输入了@，使用输入的后缀
+
       if (account.includes('@')) {
         const domain = account.split('@')[1];
         this.accountPreview = domain;
         return;
       }
       
-      // 没有输入@，根据组织和学校生成预览
       if (this.newUser.organizationId && this.newUser.schoolId) {
-        // 两个都有，优先使用学校
         const school = this.schools.find(s => s.id === this.newUser.schoolId);
         this.accountPreview = `${school.code}.${school.region}`;
       } else if (this.newUser.organizationId) {
@@ -161,16 +158,11 @@ export default {
     },
     
     addUser() {
-      // 验证用户必须有组织或学校
       if (!this.newUser.organizationId && !this.newUser.schoolId) {
         alert('用户必须有一个组织或学校');
         return;
       }
-      
-      // 生成唯一ID
       const id = Date.now();
-      
-      // 生成账户（如果未输入@）
       let account = this.newUser.account;
       if (!account.includes('@')) {
         account = `${this.newUser.name}@${this.accountPreview}`;
@@ -186,8 +178,6 @@ export default {
         expiryDate: this.newUser.expiryDate,
         role: this.newUser.role
       });
-      
-      // 重置表单
       this.newUser = {
         name: '',
         account: '',
@@ -237,7 +227,6 @@ export default {
     changePassword(user) {
       const newPassword = prompt('请输入新密码:');
       if (newPassword && newPassword.length >= 6) {
-        // 实际应用中应与后端交互
         alert(`密码已更新为 ${newPassword}`);
       } else {
         alert('密码必须至少6位');
@@ -245,7 +234,6 @@ export default {
     },
     
     editUser(user) {
-      // 将当前用户数据填充到表单
       this.newUser = {
         id: user.id,
         name: user.name,
@@ -256,8 +244,6 @@ export default {
         expiryDate: user.expiryDate,
         role: user.role
       };
-      
-      // 更新预览
       this.updateAccountPreview();
     }
   }

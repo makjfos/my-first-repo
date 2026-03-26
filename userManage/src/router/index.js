@@ -8,13 +8,11 @@ import UserList from '@/components/user/UserList.vue'
 
 Vue.use(Router)
 
-// 路由守卫，检查登录状态
 const requireAuth = (to, from, next) => {
   const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
   const userRole = localStorage.getItem('userRole');
 
   if (to.path === '/login') {
-    // 如果已经登录，重定向到主页
     if (isLoggedIn) {
       next('/home');
     } else {
@@ -24,7 +22,6 @@ const requireAuth = (to, from, next) => {
     if (!isLoggedIn) {
       next('/login');
     } else if (to.path === '/home' && userRole !== 'superadmin') {
-      // 只有超级管理员可以访问管理界面
       next('/login');
     } else {
       next();
@@ -44,16 +41,14 @@ export default new Router({
       name: 'Login',
       component: Login
     },
-    // src/router/index.js
     {
       path: '/',
-      redirect: '/users' // 保持原配置
+      redirect: '/users' 
     },
     {
       path: '/users',
       component: UserList
     },
-// ...其他路由
     {
       path: '/home',
       name: 'Home',

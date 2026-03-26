@@ -27,9 +27,7 @@ export default {
   },
   methods: {
     handleLogin() {
-      // 简单验证，实际应用应与后端交互
       if (this.username === 'admin' && this.password === '123456') {
-        // 保存登录状态（实际应用中应使用Vuex或localStorage）
         localStorage.setItem('isLoggedIn', 'true');
         localStorage.setItem('userRole', 'superadmin');
         this.$router.push('/home');
